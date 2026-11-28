@@ -109,6 +109,7 @@ class BulkExporter(
         r.auscultationSite?.key.orEmpty(),
         r.siteNote.orEmpty(),
         r.patientSex.orEmpty(),
+        r.patientDob?.toString().orEmpty(),
         r.patientAgeYears?.toString().orEmpty(),
         r.signalQuality?.name.orEmpty(),
         r.signalConfidence?.let { "%.3f".format(Locale.US, it) }.orEmpty(),
@@ -144,7 +145,7 @@ class BulkExporter(
     companion object {
         val HEADER = listOf(
             "index", "name", "patient_id", "notes", "recorded_at", "duration_s", "sample_rate_hz",
-            "site", "site_note", "sex", "age_years",
+            "site", "site_note", "sex", "date_of_birth", "age_years",
             "signal_quality", "signal_confidence", "heart_rate_bpm", "rhythm", "rhythm_from_cv", "bpm_cv", "beats",
             "murmur_outcome", "murmur_score", "murmur_threshold", "murmur_driver", "murmur_model",
             "wav_file", "pdf_file", "error",

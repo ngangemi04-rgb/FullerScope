@@ -15,7 +15,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 // v7 added segmentStates: the segmenter's per-frame phases, for the segmented plot.
 // v8 added murmurOutcome + murmurScore: the murmur classifier's result.
 // v9 added murmurDriver and cleared murmur results for the retrained (training-b) model.
-@Database(entities = [RecordingEntity::class], version = 9, exportSchema = false)
+// v10 added patientDobEnc: date of birth replaced the typed age.
+@Database(entities = [RecordingEntity::class], version = 10, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
 
     abstract fun recordingDao(): RecordingDao
@@ -31,7 +32,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "stethoscope.db",
                 )
-                    .addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+                    .addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
                     // Schemas older than v5 are still simply recreated.
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build().also { INSTANCE = it }
@@ -93,6 +94,13 @@ abstract class AppDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE recordings ADD COLUMN `murmurDriver` TEXT")
                 db.execSQL("UPDATE recordings SET murmurOutcome = NULL, murmurScore = NULL")
+            }
+        }
+
+        /** Adds the encrypted date of birth, which replaced the typed age (2026-11-27). */
+        val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE recordings ADD COLUMN `patientDobEnc` TEXT")
             }
         }
 

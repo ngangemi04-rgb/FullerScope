@@ -102,6 +102,14 @@ fun ListenScreen(
     val recording = recordState == RecordState.RECORDING
     val saving = recordState == RecordState.SAVING
     val busy = recording || saving
+    var editingPatient by remember { mutableStateOf(false) }
+    val autoPopups by vm.autoPopups.collectAsState()
+    val promptHandled by vm.patientPromptHandled.collectAsState()
+    // Opens by itself for a new patient: not once details exist, not again after it was
+    // closed or skipped, never mid-recording, and not at all with the setting off.
+    LaunchedEffect(autoPopups, promptHandled, patient.hasDetails, busy) {
+        if (autoPopups && !promptHandled && !patient.hasDetails && !busy) editingPatient = true
+    }
 
     // The firmware check claims the same single-use CDC interface capture needs, so the
     // capture buttons wait it out rather than failing with a lock error. Navigation stays
@@ -216,18 +224,18 @@ fun ListenScreen(
                 onGrant = vm::requestUsbPermission,
             )
 
-            PatientInfoCard(
-                name = patient.name,
-                id = patient.id,
-                age = patient.ageYears?.toString() ?: "",
-                sex = patient.sex,
-                notes = patient.notes,
-                onName = { v -> vm.updatePatient { it.copy(name = v) } },
-                onId = { v -> vm.updatePatient { it.copy(id = v) } },
-                onAge = { v -> vm.updatePatient { it.copy(ageYears = v.toIntOrNull()) } },
-                onSex = { v -> vm.updatePatient { it.copy(sex = v) } },
-                onNotes = { v -> vm.updatePatient { it.copy(notes = v) } },
-            )
+            // Read when the recording is saved, so it is locked while one is in progress.
+            PatientInfoButton(patient = patient, enabled = !busy, onClick = { editingPatient = true })
+            if (editingPatient) {
+                PatientInfoDialog(
+                    patient = patient,
+                    onChange = vm::updatePatient,
+                    onDismiss = {
+                        editingPatient = false
+                        vm.markPatientPromptHandled()
+                    },
+                )
+            }
 
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(
@@ -499,91 +507,5 @@ private fun StatusPill(ok: Boolean, okText: String, notText: String) {
                 .fillMaxWidth()
                 .padding(10.dp),
         )
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun PatientInfoCard(
-    name: String,
-    id: String,
-    age: String,
-    sex: String?,
-    notes: String,
-    onName: (String) -> Unit,
-    onId: (String) -> Unit,
-    onAge: (String) -> Unit,
-    onSex: (String?) -> Unit,
-    onNotes: (String) -> Unit,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { expanded = !expanded },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    stringResource(R.string.patient_info),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Icon(
-                    if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                    contentDescription = null,
-                )
-            }
-            AnimatedVisibility(visible = expanded) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Spacer(Modifier.height(4.dp))
-                    OutlinedTextField(
-                        value = name,
-                        onValueChange = onName,
-                        label = { Text(stringResource(R.string.patient_name)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OutlinedTextField(
-                            value = id,
-                            onValueChange = onId,
-                            label = { Text(stringResource(R.string.patient_id)) },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f),
-                        )
-                        OutlinedTextField(
-                            value = age,
-                            onValueChange = { v -> onAge(v.filter { it.isDigit() }.take(3)) },
-                            label = { Text(stringResource(R.string.patient_age)) },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    Text(stringResource(R.string.patient_sex), style = MaterialTheme.typography.labelLarge)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(
-                            "Male" to stringResource(R.string.sex_male),
-                            "Female" to stringResource(R.string.sex_female),
-                            "Other" to stringResource(R.string.sex_other),
-                        ).forEach { (value, label) ->
-                            FilterChip(
-                                selected = sex == value,
-                                onClick = { onSex(if (sex == value) null else value) },
-                                label = { Text(label) },
-                            )
-                        }
-                    }
-                    OutlinedTextField(
-                        value = notes,
-                        onValueChange = onNotes,
-                        label = { Text(stringResource(R.string.patient_notes)) },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
-        }
     }
 }

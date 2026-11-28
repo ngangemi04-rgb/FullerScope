@@ -13,6 +13,7 @@ import com.capstone.stethoscope.security.Crypto
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.io.File
+import java.time.LocalDate
 
 /**
  * Single source of truth for recordings. Owns the Room rows and the WAV files on
@@ -100,6 +101,7 @@ class RecordingRepository(
         patientNameEnc = patientName?.let { Crypto.encryptString(it) },
         patientIdEnc = patientId?.let { Crypto.encryptString(it) },
         patientNotesEnc = patientNotes?.let { Crypto.encryptString(it) },
+        patientDobEnc = patientDob?.let { Crypto.encryptString(it.toString()) },
         siteNoteEnc = siteNote?.let { Crypto.encryptString(it) },
         patientAgeYears = patientAgeYears,
         patientSex = patientSex,
@@ -126,6 +128,7 @@ class RecordingRepository(
         patientName = patientNameEnc?.let { Crypto.decryptString(it) },
         patientId = patientIdEnc?.let { Crypto.decryptString(it) },
         patientNotes = patientNotesEnc?.let { Crypto.decryptString(it) },
+        patientDob = patientDobEnc?.let { runCatching { LocalDate.parse(Crypto.decryptString(it)) }.getOrNull() },
         siteNote = siteNoteEnc?.let { Crypto.decryptString(it) },
         patientAgeYears = patientAgeYears,
         patientSex = patientSex,

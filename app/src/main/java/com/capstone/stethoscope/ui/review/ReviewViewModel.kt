@@ -26,6 +26,8 @@ class ReviewViewModel(
     private val repository: RecordingRepository,
     private val player: AudioPlayer,
     private val session: SessionStore,
+    /** Whether the site picker opens by itself; see [com.capstone.stethoscope.data.AppSettings.autoPopups]. */
+    val autoPopups: Boolean = true,
 ) : ViewModel() {
 
     private val _recording = MutableStateFlow<Recording?>(null)
@@ -121,7 +123,10 @@ class ReviewViewModel(
             initializer {
                 val app = this[APPLICATION_KEY] as StethoscopeApp
                 val id = createSavedStateHandle().get<Long>("recordingId") ?: 0L
-                ReviewViewModel(id, app.container.repository, app.container.player, app.container.session)
+                ReviewViewModel(
+                    id, app.container.repository, app.container.player, app.container.session,
+                    app.container.settings.autoPopups,
+                )
             }
         }
     }

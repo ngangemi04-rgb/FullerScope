@@ -27,6 +27,8 @@ data class RecordingEntity(
      * identifying detail ends up whatever the field was nominally for.
      */
     val siteNoteEnc: String? = null,
+    /** Date of birth, ISO yyyy-MM-dd, encrypted: with a name it identifies a person. */
+    val patientDobEnc: String? = null,
     // Low-sensitivity, kept plaintext.
     val patientAgeYears: Int? = null,
     val patientSex: String? = null,

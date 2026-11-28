@@ -23,6 +23,7 @@ class SettingsViewModel(private val settings: AppSettings) : ViewModel() {
      * the Listen screen's shortcut and this switch can never disagree about the value.
      */
     val testingMode: StateFlow<Boolean> = settings.testingModeFlow
+    val autoPopups: StateFlow<Boolean> = settings.autoPopupsFlow
 
     fun setSampleRate(value: Int) {
         settings.sampleRate = value
@@ -32,6 +33,10 @@ class SettingsViewModel(private val settings: AppSettings) : ViewModel() {
     fun setInputChannel(value: AppSettings.InputChannel) {
         settings.inputChannel = value
         _inputChannel.value = value
+    }
+
+    fun setAutoPopups(value: Boolean) {
+        settings.autoPopups = value
     }
 
     fun setTestingMode(value: Boolean) {

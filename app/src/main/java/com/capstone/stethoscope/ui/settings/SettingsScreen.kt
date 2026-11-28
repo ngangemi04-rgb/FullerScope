@@ -50,6 +50,7 @@ fun SettingsScreen(
     val sampleRate by vm.sampleRate.collectAsState()
     val inputChannel by vm.inputChannel.collectAsState()
     val testingMode by vm.testingMode.collectAsState()
+    val autoPopups by vm.autoPopups.collectAsState()
     val currentLang = LocaleHelper.getLanguageTag(context)
 
     Scaffold(
@@ -157,6 +158,27 @@ fun SettingsScreen(
             OutlinedButton(onClick = onOpenDiagnostics) {
                 Text(stringResource(R.string.settings_diagnostics))
             }
+
+            HorizontalDivider()
+
+            // --- Automatic popups ---
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    stringResource(R.string.settings_auto_popups),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                Switch(checked = autoPopups, onCheckedChange = vm::setAutoPopups)
+            }
+            Text(
+                stringResource(R.string.settings_auto_popups_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
 
             HorizontalDivider()
 

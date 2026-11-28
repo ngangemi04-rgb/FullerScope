@@ -87,6 +87,21 @@ class AppSettings(context: Context) {
     val testingModeFlow: StateFlow<Boolean> = _testingMode.asStateFlow()
 
     /**
+     * Whether the patient-info and recording-site popups open by themselves. Off leaves
+     * both reachable by tapping their cards. A flow for the same reason as [testingMode]:
+     * it is read by screens that are already composed when Settings closes.
+     */
+    var autoPopups: Boolean
+        get() = _autoPopups.value
+        set(value) {
+            prefs.edit().putBoolean(KEY_AUTO_POPUPS, value).apply()
+            _autoPopups.value = value
+        }
+
+    private val _autoPopups = MutableStateFlow(prefs.getBoolean(KEY_AUTO_POPUPS, true))
+    val autoPopupsFlow: StateFlow<Boolean> = _autoPopups.asStateFlow()
+
+    /**
      * Which channel to keep when the hardware delivers two. Recordings are always
      * saved as mono — the diagnostic algorithm expects a single channel — so this
      * decides how a stereo capture is folded down.
@@ -103,6 +118,7 @@ class AppSettings(context: Context) {
         private const val KEY_SAMPLE_RATE = "sample_rate"
         private const val KEY_INPUT_CHANNEL = "input_channel"
         private const val KEY_TESTING_MODE = "testing_mode"
+        private const val KEY_AUTO_POPUPS = "auto_popups"
         private const val KEY_SETTINGS_VERSION = "settings_version"
 
         /** Bump to force a re-migration. 1 = the move to a 16 kHz capture rate. */

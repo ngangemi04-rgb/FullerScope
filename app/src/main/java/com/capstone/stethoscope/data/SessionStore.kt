@@ -19,7 +19,20 @@ class SessionStore {
         _patient.value = draft
     }
 
+    /**
+     * True once the patient popup has been shown and closed (filled in or skipped) for the
+     * current patient, so it does not keep reappearing. Cleared by [reset], i.e. when the
+     * clinician finishes with this patient and the next one starts.
+     */
+    private val _patientPromptHandled = MutableStateFlow(false)
+    val patientPromptHandled: StateFlow<Boolean> = _patientPromptHandled.asStateFlow()
+
+    fun markPatientPromptHandled() {
+        _patientPromptHandled.value = true
+    }
+
     fun reset() {
         _patient.value = PatientDraft()
+        _patientPromptHandled.value = false
     }
 }

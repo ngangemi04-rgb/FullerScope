@@ -73,7 +73,7 @@ object ReportExporter {
         // Patient block (only what was entered).
         val hasPatient = !recording.patientName.isNullOrBlank() ||
             !recording.patientId.isNullOrBlank() ||
-            recording.patientAgeYears != null ||
+            recording.patientAgeYears != null || recording.patientDob != null ||
             !recording.patientSex.isNullOrBlank() ||
             recording.auscultationSite != null ||
             !recording.siteNote.isNullOrBlank()
@@ -86,7 +86,8 @@ object ReportExporter {
                 canvas.drawText("ID: $it", left, y, body); y += 16f
             }
             val ageSex = listOfNotNull(
-                recording.patientAgeYears?.let { "Age: $it" },
+                recording.patientDob?.let { "Date of birth: $it" },
+                recording.patientAgeYears?.let { "Age at recording: $it" },
                 recording.patientSex?.takeIf { it.isNotBlank() }?.let { "Sex: $it" },
             ).joinToString("   ")
             if (ageSex.isNotBlank()) { canvas.drawText(ageSex, left, y, body); y += 16f }

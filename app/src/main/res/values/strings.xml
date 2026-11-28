@@ -10,6 +10,7 @@
     <string name="action_delete">Delete</string>
     <string name="action_retry">Retry</string>
     <string name="action_done">Done</string>
+    <string name="action_close">Close</string>
     <string name="action_share">Share</string>
     <string name="tab_library">Library</string>
 
@@ -28,7 +29,13 @@
     <string name="patient_info">Patient info (optional)</string>
     <string name="patient_name">Name</string>
     <string name="patient_id">Patient ID</string>
-    <string name="patient_age">Age</string>
+    <string name="patient_dob">Date of birth</string>
+    <string name="patient_dob_tap">Tap to choose</string>
+    <string name="patient_dob_clear">Clear date of birth</string>
+    <string name="patient_dob_short">born %1$s</string>
+    <string name="patient_info_add_hint">Tap to add name, ID, date of birth, sex or notes</string>
+    <string name="patient_info_edit">Edit patient info</string>
+    <string name="patient_info_skip">Skip</string>
     <string name="patient_sex">Sex</string>
     <string name="patient_notes">Notes</string>
     <string name="sex_male">Male</string>
@@ -54,6 +61,14 @@
     <string name="review_site_note_label">Location note (optional)</string>
     <string name="review_site_none">No site chosen</string>
     <string name="review_site_chosen">Site: %1$s</string>
+    <string name="review_site_row_title">Recording site</string>
+    <string name="review_site_none_tap">Not chosen yet. Tap to mark it on the chest.</string>
+    <string name="review_site_change">Change recording site</string>
+    <string name="review_site_skip">Skip</string>
+    <string name="review_leave_title">Leave this recording?</string>
+    <string name="review_leave_body">It is saved and has not been analyzed. You can find it later in the Library (the folder icon on the home screen). If you do not need it, delete it now.</string>
+    <string name="review_leave_keep">Keep it</string>
+    <string name="review_leave_delete">Delete</string>
     <string name="site_aortic">Aortic</string>
     <string name="site_pulmonic">Pulmonic</string>
     <string name="site_erbs">Erb\'s point</string>
@@ -142,6 +157,8 @@
     <string name="channel_mix">Mix both</string>
     <string name="settings_diagnostics">Hardware diagnostics</string>
     <string name="settings_diagnostics_hint">Shows exactly what the phone sees on the USB port. Open this with the stethoscope plugged in.</string>
+    <string name="settings_auto_popups">Show pop-ups automatically</string>
+    <string name="settings_auto_popups_hint">Opens the patient info pop-up for each new patient, and the recording-site pop-up after each recording. Off: both stay available by tapping their cards. The warning when leaving an unanalyzed recording always shows.</string>
     <string name="settings_testing_mode">Testing mode</string>
     <string name="settings_testing_mode_hint">Adds an engineering scope: the phonocardiogram with real time and frequency axes, zoomable, so filter cutoffs can be measured rather than assumed. For bench work, not for patients.</string>
     <string name="settings_testing_open">Open testing mode</string>

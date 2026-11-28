@@ -106,6 +106,11 @@ class ListenViewModel(private val container: AppContainer) : ViewModel() {
 
     fun refreshUsb() = container.usbStethoscope.refresh()
 
+    val autoPopups: StateFlow<Boolean> = container.settings.autoPopupsFlow
+    val patientPromptHandled: StateFlow<Boolean> = container.session.patientPromptHandled
+
+    fun markPatientPromptHandled() = container.session.markPatientPromptHandled()
+
     fun updatePatient(block: (PatientDraft) -> PatientDraft) {
         container.session.updatePatient(block(container.session.patient.value))
     }
@@ -154,7 +159,8 @@ class ListenViewModel(private val container: AppContainer) : ViewModel() {
                             sampleRate = result.sampleRate,
                             patientName = p.name.ifBlank { null },
                             patientId = p.id.ifBlank { null },
-                            patientAgeYears = p.ageYears,
+                            patientDob = p.dob,
+                            patientAgeYears = p.dob?.let { PatientDraft.ageOn(it, now) },
                             patientSex = p.sex,
                             patientNotes = p.notes.ifBlank { null },
                         )

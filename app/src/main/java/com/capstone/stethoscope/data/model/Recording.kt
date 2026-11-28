@@ -5,6 +5,7 @@ import com.capstone.stethoscope.analysis.HeartStates
 import com.capstone.stethoscope.analysis.MurmurDriver
 import com.capstone.stethoscope.analysis.MurmurOutcome
 import com.capstone.stethoscope.analysis.SignalQuality
+import java.time.LocalDate
 
 /**
  * Plaintext domain model used throughout the UI. Persistence is handled by
@@ -24,7 +25,9 @@ data class Recording(
     // Optional patient details (encrypted at rest).
     val patientName: String? = null,
     val patientId: String? = null,
+    /** Age at the time of recording, worked out from [patientDob] when one was entered. */
     val patientAgeYears: Int? = null,
+    val patientDob: LocalDate? = null,
     val patientSex: String? = null,
     val patientNotes: String? = null,
 
