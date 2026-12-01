@@ -105,6 +105,10 @@ private fun formatDate(d: LocalDate): String =
  * Optional patient details, in a popup with a close X. Every field writes straight
  * through [onChange] as it is edited, as the inline section did, so closing by X, Done
  * or tapping outside all keep what was typed.
+ *
+ * [onContinue] is Skip/Done, [onDismiss] is the X or a tap outside. They differ when the
+ * popup was raised by Start Listening or Record: carrying on starts what was tapped,
+ * while the X backs out of it.
  */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -112,6 +116,7 @@ fun PatientInfoDialog(
     patient: PatientDraft,
     onChange: ((PatientDraft) -> PatientDraft) -> Unit,
     onDismiss: () -> Unit,
+    onContinue: () -> Unit = onDismiss,
 ) {
     var pickingDob by remember { mutableStateOf(false) }
 
@@ -206,9 +211,9 @@ fun PatientInfoDialog(
                     // Skip and Done both just close: fields save as they are typed, so
                     // skipping after typing a name still keeps it.
                     if (!patient.hasDetails) {
-                        TextButton(onClick = onDismiss) { Text(stringResource(R.string.patient_info_skip)) }
+                        TextButton(onClick = onContinue) { Text(stringResource(R.string.patient_info_skip)) }
                     }
-                    Button(onClick = onDismiss) { Text(stringResource(R.string.action_done)) }
+                    Button(onClick = onContinue) { Text(stringResource(R.string.action_done)) }
                 }
             }
         }

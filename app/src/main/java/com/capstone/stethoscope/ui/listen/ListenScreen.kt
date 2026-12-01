@@ -105,10 +105,19 @@ fun ListenScreen(
     var editingPatient by remember { mutableStateOf(false) }
     val autoPopups by vm.autoPopups.collectAsState()
     val promptHandled by vm.patientPromptHandled.collectAsState()
-    // Opens by itself for a new patient: not once details exist, not again after it was
-    // closed or skipped, never mid-recording, and not at all with the setting off.
-    LaunchedEffect(autoPopups, promptHandled, patient.hasDetails, busy) {
-        if (autoPopups && !promptHandled && !patient.hasDetails && !busy) editingPatient = true
+    // What Start Listening or Record was about to do when the patient popup cut in.
+    var afterPatient by remember { mutableStateOf<(() -> Unit)?>(null) }
+
+    // The popup opens by itself on the first Start Listening or Record for a new patient
+    // — not when the app opens, which users found intrusive. Not once details exist, not
+    // again after it was closed or skipped, and not at all with the setting off.
+    fun askPatientFirst(action: () -> Unit) {
+        if (autoPopups && !promptHandled && !patient.hasDetails) {
+            afterPatient = action
+            editingPatient = true
+        } else {
+            action()
+        }
     }
 
     // The firmware check claims the same single-use CDC interface capture needs, so the
@@ -162,7 +171,7 @@ fun ListenScreen(
     }
 
     fun toggleListening() {
-        if (active) vm.stopListening() else withMic { vm.startListening() }
+        if (active) vm.stopListening() else askPatientFirst { withMic { vm.startListening() } }
     }
 
     Scaffold(
@@ -232,7 +241,14 @@ fun ListenScreen(
                     onChange = vm::updatePatient,
                     onDismiss = {
                         editingPatient = false
+                        afterPatient = null
                         vm.markPatientPromptHandled()
+                    },
+                    onContinue = {
+                        editingPatient = false
+                        vm.markPatientPromptHandled()
+                        afterPatient?.invoke()
+                        afterPatient = null
                     },
                 )
             }
@@ -304,7 +320,7 @@ fun ListenScreen(
                 }
             } else {
                 OutlinedButton(
-                    onClick = { withMic { vm.startRecording(onRecordingSaved) } },
+                    onClick = { askPatientFirst { withMic { vm.startRecording(onRecordingSaved) } } },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !saving && !firmwareBusy,
                 ) {

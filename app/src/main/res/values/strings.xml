@@ -158,7 +158,7 @@
     <string name="settings_diagnostics">Hardware diagnostics</string>
     <string name="settings_diagnostics_hint">Shows exactly what the phone sees on the USB port. Open this with the stethoscope plugged in.</string>
     <string name="settings_auto_popups">Show pop-ups automatically</string>
-    <string name="settings_auto_popups_hint">Opens the patient info pop-up for each new patient, and the recording-site pop-up after each recording. Off: both stay available by tapping their cards. The warning when leaving an unanalyzed recording always shows.</string>
+    <string name="settings_auto_popups_hint">Opens the patient info pop-up the first time you tap Start Listening or Record for a new patient, and the recording-site pop-up after each recording. Off: both stay available by tapping their cards. The warning when leaving an unanalyzed recording always shows.</string>
     <string name="settings_testing_mode">Testing mode</string>
     <string name="settings_testing_mode_hint">Adds an engineering scope: the phonocardiogram with real time and frequency axes, zoomable, so filter cutoffs can be measured rather than assumed. For bench work, not for patients.</string>
     <string name="settings_testing_open">Open testing mode</string>
