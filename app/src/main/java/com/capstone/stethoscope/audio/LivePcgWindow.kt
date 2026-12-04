@@ -130,15 +130,25 @@ class LivePcgWindow(private val columns: Int = DEFAULT_COLUMNS) {
         val outMin = FloatArray(columns)
         val outMax = FloatArray(columns)
         var peak = 0f
-        for (k in 0 until columns) {
-            val src = (head + k) % columns
+        // The newest column is still filling. Drawing it now, rather than once it is full,
+        // shows a tap up to one column (~8 ms) sooner; it takes the place of the oldest.
+        val partial = inColumn > 0
+        val skip = if (partial) 1 else 0
+        for (k in 0 until columns - skip) {
+            val src = (head + k + skip) % columns
             outMin[k] = mins[src]
             outMax[k] = maxs[src]
             peak = max(peak, max(abs(mins[src]), abs(maxs[src])))
         }
+        if (partial) {
+            outMin[columns - 1] = colMin
+            outMax[columns - 1] = colMax
+            peak = max(peak, max(abs(colMin), abs(colMax)))
+        }
         // Rise instantly, fall slowly, so the trace does not pump as beats scroll out.
         ceiling = max(peak, max(ceiling * CEILING_DECAY, MIN_FULL_SCALE))
         _frame.value = LivePcg(outMin, outMax, ceiling)
+        LatencyLog.mark("emit")
     }
 
     companion object {
@@ -148,17 +158,18 @@ class LivePcgWindow(private val columns: Int = DEFAULT_COLUMNS) {
         const val HIGHPASS_HZ = 20.0
         const val LOWPASS_HZ = 400.0
 
-        /** Per-frame decay of the auto-range ceiling (~30 frames/s → halves in ~2 s). */
-        const val CEILING_DECAY = 0.988f
+        /** Per-frame decay of the auto-range ceiling (~60 frames/s → halves in ~2 s). */
+        const val CEILING_DECAY = 0.994f
 
         /** Keeps a silent input from auto-ranging its own noise floor up to full scale. */
         const val MIN_FULL_SCALE = 64f
 
         /**
-         * Bytes per capture read while a live trace is showing: 512 samples, 32 ms at
-         * 16 kHz, i.e. ~30 frames a second. Fixed rather than derived from the phone's
-         * audio buffer size, which is what made the old trace's refresh rate vary.
+         * Bytes per capture read while a live trace is showing: 256 samples, 16 ms at
+         * 16 kHz — one firmware 2.1 frame, and about one display frame. Fixed rather than
+         * derived from the phone's audio buffer size, which is what made the old trace's
+         * refresh rate vary. (Was 1024 bytes / 32 ms, which held the mic path to ~30 Hz.)
          */
-        const val READ_BYTES = 1024
+        const val READ_BYTES = 512
     }
 }

@@ -1,6 +1,7 @@
 package com.capstone.stethoscope.audio.usb
 
 import com.capstone.stethoscope.audio.PcmSource
+import com.capstone.stethoscope.audio.LatencyLog
 
 /**
  * [PcmSource] that reads from the stethoscope over USB CDC.
@@ -120,6 +121,7 @@ class UsbCdcPcmSource(
         val n = conn.read(scratch)
         if (n <= 0) return 0
         val decoded = parser.decode(scratch, n)
+        LatencyLog.mark("usb", decoded.size / 2)
         if (decoded.isEmpty()) return 0
 
         // Compact any unread remainder to the front before appending.
@@ -141,7 +143,7 @@ class UsbCdcPcmSource(
         val CMD_START = byteArrayOf('S'.code.toByte())
         val CMD_STOP = byteArrayOf('X'.code.toByte())
 
-        /** Comfortably larger than one 1040-byte frame so reads are efficient. */
+        /** Several firmware frames' worth; a bulk read still returns at each frame's short packet. */
         const val READ_CHUNK = 4096
         const val INITIAL_PCM = 16384
 

@@ -86,13 +86,14 @@ import machine
 import micropython
 import rp2
 import select
+import uctypes
 from machine import ADC, Pin, mem32
 
 # ------------------------------------------------------------------ configuration
 
 # Bump on every change to this file. The app reflashes the board when the version
 # it finds does not match the copy it ships. See VERSIONING above.
-FW_VERSION = "2.0.0"
+FW_VERSION = "2.2.0"
 
 # GP26/27/28 map to ADC channels 0/1/2.
 ADC_PIN = 26
@@ -110,11 +111,38 @@ ADC_PIN = 26
 # reflash this file to fix it.
 SAMPLE_RATE = 16000
 
-# Samples per frame. 1024 at 16 kHz is a 64 ms budget for Python to send one buffer
-# while DMA fills the other - a very comfortable margin over the ~2 ms the USB
-# write of 2064 bytes actually takes, and the same margin the 512-at-8-kHz frame
-# had before.
-FRAME_SAMPLES = 1024
+# Samples per frame. This is the live waveform's latency floor: a sample cannot leave
+# the board until its frame is full, so a tap waits 0..frame-length before it is even
+# sent. 1024 (64 ms) made the app's trace move in visible 64 ms steps and put ~120 ms
+# between a tap and the screen. 256 is 16 ms, roughly one display frame, while still
+# leaving Python 16 ms to send ~0.5 kB and re-arm DMA - the send itself is well under
+# a millisecond.
+FRAME_SAMPLES = 256
+
+# Milliseconds of pseudorandom delay inserted before each frame's USB write,
+# or 0 to disable.
+#
+# The USB write plus the garbage collection that follows it draw a current burst
+# from 3V3, and the AFE sees it. With the send at a fixed offset from every DMA
+# buffer boundary the disturbance repeats at exactly SAMPLE_RATE/FRAME_SAMPLES,
+# and a perfectly periodic artifact is audible as a tick far below the level where
+# broadband noise of the same power would be, because the ear locks onto
+# periodicity.
+#
+# Measured on 2026-11-30 with 1024-sample frames: the burst itself cannot be
+# removed, and splitting it into 8 smaller writes made it 9 dB WORSE. Spreading it
+# in time does work: jittering the send phase by up to 24 ms cut the tonality of
+# the artifact (summed comb prominence above the AFE passband) from 113x to 26x in
+# an interleaved A/B, with no resolvable change in total noise.
+#
+# Every millisecond here is also a millisecond of live-waveform latency (half of it
+# on average), and it has to fit inside one frame. 6 ms keeps the 2026-11-30 ratio
+# (24 of a 64 ms frame) against the 16 ms frame above.
+SEND_JITTER_MS = 6
+
+# Collect every Nth frame instead of every frame: 64 x 16 ms, about once a second,
+# the same rate as the 2026-11-30 build's 16 x 64 ms. 1 collects every frame.
+GC_EVERY = 64
 
 TEST_TONE_HZ = 100
 
@@ -202,20 +230,49 @@ class PingPongCapture:
     While one channel is filling, the other's buffer is safe to read and its
     descriptor is safe to re-arm. Re-arming without triggering means the channel
     simply restarts when the running one chains into it, so capture never stops.
+
+    ## Each channel's writes are fenced into its own buffer
+
+    A channel finishes with its write address one past the end of its buffer. If the
+    loop is late re-arming it (a USB write that blocked because the host stopped
+    reading - a phone does, between its bulk reads), the other channel chains into
+    it anyway and it writes a whole frame PAST its buffer, into the MicroPython heap,
+    and further on every frame the loop stays late. That corrupted module globals
+    (NameError on a constant) and then locked the chip, USB and all, until a power
+    cycle - on a phone after a single frame. 64 ms frames rarely ran that late; 16 ms
+    frames do.
+
+    So each buffer is a power-of-two size, aligned to that size, and its channel
+    runs with the DMA write ring set to it: the hardware wraps the write address
+    inside the buffer. Running late now only overwrites that frame's own samples,
+    which adc_overrun() and the seq counter already report.
     """
 
     def __init__(self, samples):
-        self.buffers = (bytearray(samples * 2), bytearray(samples * 2))
+        nbytes = samples * 2
+        ring = 0  # log2(nbytes); MicroPython ints have no bit_length()
+        while (1 << (ring + 1)) <= nbytes:
+            ring += 1
+        if nbytes != 1 << ring:
+            raise ValueError("FRAME_SAMPLES must be a power of two for the DMA write ring")
+        # One allocation with room to slide both buffers onto an nbytes boundary.
+        # MicroPython's heap never moves objects, so the address stays put.
+        self._raw = bytearray(nbytes * 3)
+        off = (-uctypes.addressof(self._raw)) % nbytes
+        mv = memoryview(self._raw)
+        self.buffers = (mv[off:off + nbytes], mv[off + nbytes:off + 2 * nbytes])
         self.samples = samples
         self.dma = (rp2.DMA(), rp2.DMA())
         # Each channel hands over to the other on completion.
         self.ctrl = (
             self.dma[0].pack_ctrl(
                 size=1, inc_read=False, inc_write=True,
+                ring_size=ring, ring_sel=True,
                 treq_sel=DREQ_ADC, chain_to=self.dma[1].channel,
             ),
             self.dma[1].pack_ctrl(
                 size=1, inc_read=False, inc_write=True,
+                ring_size=ring, ring_sel=True,
                 treq_sel=DREQ_ADC, chain_to=self.dma[0].channel,
             ),
         )
@@ -253,14 +310,20 @@ class PingPongCapture:
 
 # ------------------------------------------------------------------ framing
 
-_header = bytearray(HEADER_LEN)
-_header[0:4] = MAGIC
+# Header and samples go out in ONE write. Two writes made the header its own short USB
+# packet and the samples a run of full 64-byte packets with no short packet at the
+# end, so the phone's bulk read could not tell the frame had finished until the next
+# frame's header arrived - up to a whole extra frame of delay. 16 + 2*N bytes is never
+# a multiple of 64, so every frame now ends in a short packet and is delivered at once.
+_frame = bytearray(HEADER_LEN + FRAME_SAMPLES * 2)
+_frame[0:4] = MAGIC
+_frame_mv = memoryview(_frame)
 
 
 def send_frame(buf, seq, nsamples, rate, flags):
-    struct.pack_into("<HHIHH", _header, 4, seq & 0xFFFF, nsamples, rate, flags, 0)
-    _out.write(_header)
-    _out.write(buf)
+    struct.pack_into("<HHIHH", _frame, 4, seq & 0xFFFF, nsamples, rate, flags, 0)
+    _frame_mv[HEADER_LEN:HEADER_LEN + nsamples * 2] = buf
+    _out.write(_frame_mv[:HEADER_LEN + nsamples * 2])
 
 
 # ------------------------------------------------------------------ streaming
@@ -275,21 +338,28 @@ def stream_adc():
     # this a stray 0x03 would raise KeyboardInterrupt mid-stream.
     micropython.kbd_intr(-1)
     seq = 0
+    rnd = 12345
     try:
         while True:
             for i in (0, 1):
                 if not cap.wait(i):
                     return "timeout waiting for DMA"
                 flags = FLAG_OVERRUN if adc_overrun() else 0
+                # Decorrelate the USB current burst from the buffer boundary so
+                # the disturbance stops being periodic. See SEND_JITTER_MS.
+                if SEND_JITTER_MS:
+                    rnd = (rnd * 1103515245 + 12345) & 0x7FFFFFFF
+                    time.sleep_ms((rnd >> 16) % SEND_JITTER_MS)
                 send_frame(cap.buffers[i], seq, FRAME_SAMPLES, SAMPLE_RATE, flags)
                 seq += 1
                 cap.rearm(i)
                 cmd = poll_command()
                 if cmd in ("X", "Q"):
                     return cmd
-                # Collect deterministically between frames rather than letting a
-                # large pause land in the middle of one.
-                gc.collect()
+                # Collect between frames rather than letting a large pause land
+                # in the middle of one, but not every frame - see GC_EVERY.
+                if (seq % GC_EVERY) == 0:
+                    gc.collect()
     finally:
         adc_stop()
         cap.close()

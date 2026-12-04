@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import com.capstone.stethoscope.audio.LatencyLog
 
 enum class RecordState { IDLE, RECORDING, SAVING }
 
@@ -119,6 +120,7 @@ class ListenViewModel(private val container: AppContainer) : ViewModel() {
 
     fun startListening() {
         if (_recordState.value != RecordState.IDLE) return
+        LatencyLog.enabled = container.settings.testingMode
         monitor.start(viewModelScope, container.settings.sampleRate)
     }
 
@@ -135,6 +137,7 @@ class ListenViewModel(private val container: AppContainer) : ViewModel() {
      */
     fun startRecording(onSaved: (Long) -> Unit) {
         if (_recordState.value != RecordState.IDLE) return
+        LatencyLog.enabled = container.settings.testingMode
         _recordState.value = RecordState.RECORDING
 
         viewModelScope.launch {

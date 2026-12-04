@@ -262,4 +262,59 @@ class StethoscopeFrameParserTest {
         assertEquals(0, p.droppedFrames)
         assertEquals(20 * 512 * 2, decoded)
     }
+
+    // --- firmware 2.1 framing (latency) ---
+
+    @Test
+    fun `a firmware 2_1 frame is decoded the moment its read returns`() {
+        // 256 samples at 16 kHz = 16 ms per frame. Each USB read carries exactly one frame
+        // (it ends in a short packet), and the parser must hand all of it over at once -
+        // holding any back until the next frame would add a frame of display latency.
+        val p = StethoscopeFrameParser()
+        repeat(5) { seq ->
+            val f = frame(seq = seq, samples = IntArray(256) { 2048 + it }, rate = 16_000)
+            assertEquals(256 * 2, p.decode(f, f.size).size)
+        }
+        assertEquals(5, p.framesDecoded)
+        assertEquals(0, p.droppedFrames)
+        assertEquals(16_000, p.sampleRate)
+    }
+
+    @Test
+    fun `firmware 2_1 frames never fill a whole number of 64-byte USB packets`() {
+        // The firmware relies on this so every frame ends with a short packet, which is
+        // what makes the phone's bulk read return per frame. If FRAME_SAMPLES ever changes,
+        // this must still hold: 16 + 2N bytes is a multiple of 64 only when N = 24 mod 32.
+        for (n in listOf(128, 256, 512, 1024)) {
+            val wire = StethoscopeFrameParser.HEADER_LEN + 2 * n
+            assertTrue("$n samples -> $wire bytes", wire % 64 != 0)
+        }
+    }
+
+    @Test
+    fun `the shipped firmware's frame is short enough for live display and ends in a short packet`() {
+        val src = java.io.File("../firmware/main.py").readText()
+        val n = Regex("""(?m)^FRAME_SAMPLES\s*=\s*(\d+)""").find(src)!!.groupValues[1].toInt()
+        val rate = Regex("""(?m)^SAMPLE_RATE\s*=\s*(\d+)""").find(src)!!.groupValues[1].toInt()
+        val frameMs = 1000.0 * n / rate
+        // A sample waits up to one frame on the board before it is sent; 64 ms frames were
+        // what made the live trace move in visible steps.
+        assertTrue("frame is $frameMs ms", frameMs <= 20.0)
+        assertTrue("wire frame is a multiple of 64 bytes", (StethoscopeFrameParser.HEADER_LEN + 2 * n) % 64 != 0)
+        // And it must go out as one write, or the header becomes its own packet again.
+        assertTrue("header and samples must be sent in one write",
+            Regex("""_out\.write\(_header\)""").find(src) == null)
+    }
+
+    @Test
+    fun `the firmware's capture DMA cannot write past its buffers`() {
+        // Without the write ring, a late re-arm (a USB write blocked by a phone that is
+        // between bulk reads) let a DMA channel run a whole frame past its buffer into the
+        // MicroPython heap; on a moto g7 that locked the board after one frame.
+        val src = java.io.File("../firmware/main.py").readText()
+        val n = Regex("""(?m)^FRAME_SAMPLES\s*=\s*(\d+)""").find(src)!!.groupValues[1].toInt()
+        val bytes = 2 * n
+        assertTrue("FRAME_SAMPLES*2 = $bytes must be a power of two for the ring", bytes and (bytes - 1) == 0)
+        assertEquals("both DMA channels need the write ring", 2, Regex("""ring_sel=True""").findAll(src).count())
+    }
 }

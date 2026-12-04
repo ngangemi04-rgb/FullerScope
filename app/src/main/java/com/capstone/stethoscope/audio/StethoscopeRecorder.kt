@@ -123,6 +123,7 @@ class StethoscopeRecorder(
                 val read = source.read(buffer, 0, buffer.size)
                 when {
                     read > 0 -> {
+                        LatencyLog.mark("read", read / 2)
                         raf.write(buffer, 0, read)
                         monoBytes += read
                         // The raw bytes are already on disk; the trace's display filter

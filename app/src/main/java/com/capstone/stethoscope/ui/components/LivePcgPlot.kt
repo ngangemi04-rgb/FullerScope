@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import com.capstone.stethoscope.audio.LivePcg
 import kotlin.math.abs
+import com.capstone.stethoscope.audio.LatencyLog
 
 /**
  * Scrolling live phonocardiogram: the last few seconds of signal, newest at the right.
@@ -60,6 +61,7 @@ fun LivePcgPlot(
             strokeWidth = 1f,
         )
         val frame = pcg()
+        LatencyLog.mark("draw")
         val n = frame.columns
         if (n == 0) return@Canvas
 

@@ -38,9 +38,10 @@ from record_pcg import (                                         # noqa: E402
     FrameReader, describe_ports, find_port, open_board, to_int16,
 )
 
-# One frame is 1024 samples at 16 kHz, so a buffer of one frame is 64 ms and four
-# of them put the worst-case latency around a quarter of a second. Lower would be
-# nicer to listen through and much easier to starve.
+# Playback buffers of 1024 samples at 16 kHz are 64 ms each (firmware 2.1 sends 256-sample
+# frames; this is the PC sound card's buffering, separate from that), and four of them
+# put the worst-case latency around a quarter of a second. Lower would be nicer to listen
+# through and much easier to starve.
 BUFFER_SAMPLES = 1024
 BUFFERS = 4
 

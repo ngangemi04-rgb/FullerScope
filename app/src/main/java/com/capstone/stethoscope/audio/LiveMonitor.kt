@@ -114,6 +114,7 @@ class LiveMonitor(
                     val read = source.read(buffer, 0, buffer.size)
                     when {
                         read > 0 -> {
+                            LatencyLog.mark("read", read / 2)
                             _amplitude.value = meter.level(buffer, read)
                             pcgWindow.push(buffer, read)
                             // Only play back through earbuds; never the speaker (feedback).

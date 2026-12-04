@@ -206,6 +206,21 @@ For a test day with many conditions and replicates.
 Conditions are read from `recordings.csv`, not from filenames: the app's filename
 cleanup drops `.` (so "gain 1.5" would become "Gain-15").
 
+## Measure live-waveform latency (`latency_report.py`)
+
+Board attached to the phone, phone plugged into the PC.
+
+1. In the app: Settings → **Testing mode** on, then Settings → Hardware diagnostics →
+   **Upload firmware** if the board is not on 2.1 (2.0 sends 64 ms frames).
+2. Tap **Start Listening** and leave it running ~20 s.
+3. `python tools/latency_report.py`
+
+It prints how often each stage fires (USB read, samples received, trace updated,
+screen drawn) and the delays between them. A USB gap near **16 ms** means firmware 2.1
+is streaming; near **64 ms** means it is still 2.0. The in-app numbers do not include
+the board's own buffering (average half a frame) or the display's scan-out, so the
+240 fps video tap test remains the end-to-end check.
+
 ## Why the DSP is duplicated here
 
 `pcgkit.py` is a deliberate port of four Kotlin files:
